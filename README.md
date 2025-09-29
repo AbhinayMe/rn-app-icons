@@ -51,6 +51,7 @@ Options:
   -c, --clear                  Clear the output directory before generating new icons (default: false)
   -d, --no-detect              Disable auto-detection of project structure (auto-detection is enabled by default)
   -n, --notification           Generate notification icons for Android (default: false)
+  -s, --playstore              Generate Play Store icon (512x512) for Android (default: false)
   --debug                      Enable debug mode with verbose logging (default: false)
   -h, --help                   display help for command
 ```
@@ -91,6 +92,18 @@ Generate app icons with notification icons for Android:
 
 ```bash
 npx rn-app-icons --input icon.png --notification
+```
+
+Generate Play Store icon (512x512) for Android:
+
+```bash
+npx rn-app-icons --input icon.png --playstore
+```
+
+Generate all icons including Play Store and notification icons:
+
+```bash
+npx rn-app-icons --input icon.png --playstore --notification
 ```
 
 ## Requirements

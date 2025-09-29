@@ -17,6 +17,7 @@ program
   .option('-c, --clear', 'Clear the output directory before generating new icons', false)
   .option('-d, --no-detect', 'Disable auto-detection of project structure (auto-detection is enabled by default)')
   .option('-n, --notification', 'Generate notification icons for Android', false)
+  .option('-s, --playstore', 'Generate Play Store icon (512x512) for Android', false)
   .option('--debug', 'Enable debug mode with verbose logging', false)
   .action(async (options) => {
     try {
@@ -60,7 +61,8 @@ program
         platforms: options.platforms,
         autoDetect: options.detect,
         debug: options.debug,
-        notification: options.notification
+        notification: options.notification,
+        playstore: options.playstore
       });
 
       console.log(chalk.green('\n✅ App icons generated successfully!'));

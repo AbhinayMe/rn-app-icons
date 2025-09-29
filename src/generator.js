@@ -20,8 +20,7 @@ const androidIconSizes = [
   { name: 'mipmap-hdpi', size: 72 },
   { name: 'mipmap-xhdpi', size: 96 },
   { name: 'mipmap-xxhdpi', size: 144 },
-  { name: 'mipmap-xxxhdpi', size: 192 },
-  { name: 'playstore', size: 512 } // Google Play Store
+  { name: 'mipmap-xxxhdpi', size: 192 }
 ];
 
 // Define notification icon sizes for Android
@@ -213,48 +212,33 @@ async function generateIosIcons(inputPath, outputPath, iosProjectPath) {
  * @param {string|null} androidProjectPath - Path to Android project res directory
  */
 async function generateAndroidIcons(inputPath, outputPath, androidProjectPath) {
-  // Create temporary output directory if no project path is found
   const tempOutputPath = path.join(outputPath, 'android');
   const androidOutputPath = androidProjectPath || tempOutputPath;
 
   console.log(chalk.blue('\nGenerating Android icons...'));
 
   for (const { name, size } of androidIconSizes) {
-    if (name === 'playstore') {
-      // Special case for Play Store icon
-      const playStoreOutputPath = androidProjectPath ? path.join(outputPath, 'android') : tempOutputPath;
-      fs.ensureDirSync(playStoreOutputPath);
+    const dirPath = androidProjectPath ? path.join(androidOutputPath, name) : path.join(tempOutputPath, name);
+    fs.ensureDirSync(dirPath);
 
-      const outputFilePath = path.join(playStoreOutputPath, 'playstore-icon.png');
-      await sharp(inputPath)
-        .resize(size, size)
-        .toFile(outputFilePath);
-      console.log(chalk.green(`✓ Generated: playstore-icon.png (${size}x${size}px)`));
-    } else {
-      // Regular app icons
-      const dirPath = androidProjectPath ? path.join(androidOutputPath, name) : path.join(tempOutputPath, name);
-      fs.ensureDirSync(dirPath);
+    const outputFilePath = path.join(dirPath, 'ic_launcher.png');
+    await sharp(inputPath)
+      .resize(size, size)
+      .toFile(outputFilePath);
 
-      const outputFilePath = path.join(dirPath, 'ic_launcher.png');
-      await sharp(inputPath)
-        .resize(size, size)
-        .toFile(outputFilePath);
+    const roundOutputFilePath = path.join(dirPath, 'ic_launcher_round.png');
+    await sharp(inputPath)
+      .resize(size, size)
+      .composite([{
+        input: Buffer.from(
+          `<svg><circle cx="${size/2}" cy="${size/2}" r="${size/2}" /></svg>`
+        ),
+        blend: 'dest-in'
+      }])
+      .toFile(roundOutputFilePath);
 
-      // Also create round icons
-      const roundOutputFilePath = path.join(dirPath, 'ic_launcher_round.png');
-      await sharp(inputPath)
-        .resize(size, size)
-        .composite([{
-          input: Buffer.from(
-            `<svg><circle cx="${size/2}" cy="${size/2}" r="${size/2}" /></svg>`
-          ),
-          blend: 'dest-in'
-        }])
-        .toFile(roundOutputFilePath);
-
-      console.log(chalk.green(`✓ Generated: ${name}/ic_launcher.png (${size}x${size}px)`));
-      console.log(chalk.green(`✓ Generated: ${name}/ic_launcher_round.png (${size}x${size}px)`));
-    }
+    console.log(chalk.green(`✓ Generated: ${name}/ic_launcher.png (${size}x${size}px)`));
+    console.log(chalk.green(`✓ Generated: ${name}/ic_launcher_round.png (${size}x${size}px)`));
   }
 
   if (androidProjectPath) {
@@ -262,6 +246,32 @@ async function generateAndroidIcons(inputPath, outputPath, androidProjectPath) {
   } else {
     console.log(chalk.yellow(`⚠ Icons generated in temporary directory: ${tempOutputPath}`));
     console.log(chalk.yellow('  To use these icons, copy the mipmap-* directories to your Android project\'s res directory'));
+  }
+}
+
+/**
+ * Generate Play Store icon
+ * @param {string} inputPath - Path to the source image
+ * @param {string} outputPath - Output directory for generated icons
+ * @param {string|null} androidProjectPath - Path to Android project res directory
+ */
+async function generatePlayStoreIcon(inputPath, outputPath, androidProjectPath) {
+  const tempOutputPath = path.join(outputPath, 'android');
+  const playStoreOutputPath = androidProjectPath ? path.join(outputPath, 'android') : tempOutputPath;
+  fs.ensureDirSync(playStoreOutputPath);
+
+  console.log(chalk.blue('\nGenerating Play Store icon...'));
+
+  const outputFilePath = path.join(playStoreOutputPath, 'playstore-icon.png');
+  await sharp(inputPath)
+    .resize(512, 512)
+    .toFile(outputFilePath);
+  console.log(chalk.green(`✓ Generated: playstore-icon.png (512x512px)`));
+
+  if (androidProjectPath) {
+    console.log(chalk.green(`✓ Play Store icon saved to: ${playStoreOutputPath}`));
+  } else {
+    console.log(chalk.yellow(`⚠ Play Store icon generated in temporary directory: ${playStoreOutputPath}`));
   }
 }
 
@@ -310,14 +320,13 @@ function generateIosContentsJson() {
  * @param {boolean} options.autoDetect - Whether to auto-detect project paths (default: true)
  * @param {boolean} options.debug - Whether to enable debug mode with verbose logging
  * @param {boolean} options.notification - Whether to generate notification icons (default: false)
+ * @param {boolean} options.playstore - Whether to generate Play Store icon (default: false)
  */
-async function generateIcons({ inputPath, outputPath, platforms, autoDetect = true, debug = false, notification = false }) {
+async function generateIcons({ inputPath, outputPath, platforms, autoDetect = true, debug = false, notification = false, playstore = false }) {
   console.log(chalk.gray(`Auto-detect project structure: ${autoDetect ? 'enabled' : 'disabled'}`));
 
-  // Find project paths if auto-detect is enabled
   const projectPaths = autoDetect ? findProjectPaths() : { ios: null, android: null };
 
-  // Log the detected paths
   if (autoDetect) {
     console.log(chalk.gray('Detected project paths:'));
     console.log(chalk.gray(`  iOS: ${projectPaths.ios || 'Not found'}`));
@@ -331,7 +340,10 @@ async function generateIcons({ inputPath, outputPath, platforms, autoDetect = tr
   if (platforms === 'android' || platforms === 'both') {
     await generateAndroidIcons(inputPath, outputPath, projectPaths.android);
 
-    // Generate notification icons if requested
+    if (playstore) {
+      await generatePlayStoreIcon(inputPath, outputPath, projectPaths.android);
+    }
+
     if (notification) {
       await generateAndroidNotificationIcons(inputPath, outputPath, projectPaths.android);
     }
@@ -354,24 +366,19 @@ async function generateAndroidNotificationIcons(inputPath, outputPath, androidPr
   console.log(chalk.blue('\nGenerating Android notification icons...'));
 
   for (const { name, size } of androidNotificationIconSizes) {
-    // Create directory for each density
     const dirPath = androidProjectPath ? path.join(androidOutputPath, name) : path.join(tempOutputPath, name);
     fs.ensureDirSync(dirPath);
 
-    // Generate notification icon (white icon with transparent background)
-    const outputFilePath = path.join(dirPath, 'ic_stat_onesignal_default.png');
+    const outputFilePath = path.join(dirPath, 'ic_notification.png');
 
-    // Create a white silhouette of the icon
     await sharp(inputPath)
       .resize(size, size)
-      // Convert to grayscale and increase brightness to make it white
       .grayscale()
       .modulate({ brightness: 2 })
-      // Threshold to make it pure white on transparent background
       .threshold(200)
       .toFile(outputFilePath);
 
-    console.log(chalk.green(`✓ Generated: ${name}/ic_stat_onesignal_default.png (${size}x${size}px)`));
+    console.log(chalk.green(`✓ Generated: ${name}/ic_notification.png (${size}x${size}px)`));
   }
 
   if (androidProjectPath) {
@@ -384,5 +391,6 @@ async function generateAndroidNotificationIcons(inputPath, outputPath, androidPr
 
 module.exports = {
   generateIcons,
-  generateAndroidNotificationIcons
+  generateAndroidNotificationIcons,
+  generatePlayStoreIcon
 };
